@@ -847,7 +847,7 @@ def write_garden(cal, profile, out):
             save_soft(lambda f: piece[f], g.BRANCH_FRAMES, out / f'branch-{m + 1:02d}-light.webp',
                       fps=g.BRANCH_FPS, still_at=g.BRANCH_FRAMES - 1, loop=1, q=80)
         (out / 'branch-cuts.json').write_text(json.dumps({'year': br.year, 'cuts': cuts}))
-        g.Legend().draw().save(out / 'legend-light.png', optimize=True)
+        g.Legend().draw().save(out / 'key-light.png', optimize=True)
     elif profile.get('intro_lines'):
         save_soft(g.Intro(cal, profile).draw, g.INTRO_FRAMES, out / 'intro-light.webp')
     else:
@@ -945,7 +945,7 @@ def readme(login, profile, base):
             lines += [f'<p align="center">{attr(ln)}</p>', '']
         lines += [f'<p align="center">{branch_row(login, profile, base)}</p>', '']
         legend = ('<img alt="Flower colours: pink for commits, gold for pull requests, blue for new repos, '
-                  f'violet for issues. Tap a month to see that work." src="{base}/legend-light.png" width="560">')
+                  f'violet for issues. Tap a month to see that work." src="{base}/key-light.png" width="560">')
         lines += [f'<p align="center">{legend}</p>', '']
     elif painting and profile.get('intro_lines'):  # the introduction picture follows the painting directly
         intro_alt = (f"{profile.get('full_name', profile['name'])}. " + ' '.join(profile['intro_lines']) +
