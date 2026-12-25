@@ -861,7 +861,7 @@ ICON_DRAW['substack'] = _icon_substack
 class Legend:
     """A small key under the branch: one flower in each colour and what it stands for."""
 
-    def __init__(self, W=900, H=26):
+    def __init__(self, W=600, H=24):
         self.W, self.H = W, H
 
     def draw(self, i=0):

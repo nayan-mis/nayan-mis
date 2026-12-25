@@ -945,7 +945,7 @@ def readme(login, profile, base):
             lines += [f'<p align="center">{attr(ln)}</p>', '']
         lines += [f'<p align="center">{branch_row(login, profile, base)}</p>', '']
         legend = ('<img alt="Flower colours: pink for commits, gold for pull requests, blue for new repos, '
-                  f'violet for issues. Tap a month to see that work." src="{base}/legend-light.png" width="62%">')
+                  f'violet for issues. Tap a month to see that work." src="{base}/legend-light.png" width="560">')
         lines += [f'<p align="center">{legend}</p>', '']
     elif painting and profile.get('intro_lines'):  # the introduction picture follows the painting directly
         intro_alt = (f"{profile.get('full_name', profile['name'])}. " + ' '.join(profile['intro_lines']) +
