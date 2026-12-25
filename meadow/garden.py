@@ -512,6 +512,47 @@ BOUQUET = [(236, 64, 70), (246, 160, 190), (255, 250, 240), (200, 170, 235), (25
            (190, 60, 120), (255, 236, 160)]
 HEARTS = [(255, 214, 90), (247, 200, 70), (110, 60, 20), (40, 26, 20), (255, 236, 160)]
 KINDS = ['round', 'daisy', 'cup', 'star', 'rose', 'bell', 'spike', 'cluster', 'bud']
+# The colour of a flower says what kind of work it stands for; shades keep the bouquet lively.
+WORK = {
+    'commit': [(246, 160, 190), (236, 120, 190), (255, 190, 210), (226, 96, 156), (250, 140, 170)],
+    'pr': [(250, 214, 70), (246, 176, 50), (255, 200, 90), (240, 150, 40)],
+    'repo': [(120, 160, 235), (150, 190, 250), (92, 132, 222)],
+    'issue': [(170, 140, 230), (200, 170, 235), (140, 110, 210)],
+}
+WORK_NAMES = [('commit', 'commits'), ('pr', 'pull requests'), ('repo', 'new repos'), ('issue', 'issues')]
+WORK_HEART = {'commit': (255, 226, 120), 'pr': (110, 60, 20), 'repo': (255, 250, 240), 'issue': (255, 226, 120)}
+
+
+def week_kinds(days, kinds, year):
+    """For each of the 53 weeks of the year: how many of its contributions were each kind of work.
+    Whatever the API could not sort (private work, for one) counts as commits."""
+    out = [dict() for _ in range(53)]
+    for d in days:
+        if d['date'][:4] != year or not d['count']:
+            continue
+        k = min(52, (date.fromisoformat(d['date']).timetuple().tm_yday - 1) // 7)
+        known = kinds.get(d['date'], {})
+        sorted_n = 0
+        for kind, n in known.items():
+            n = min(n, d['count'] - sorted_n)
+            if n > 0:
+                out[k][kind] = out[k].get(kind, 0) + n
+                sorted_n += n
+        if d['count'] > sorted_n:
+            out[k]['commit'] = out[k].get('commit', 0) + d['count'] - sorted_n
+    return out
+
+
+def pick_work(mix, rng):
+    total = sum(mix.values())
+    if not total:
+        return 'commit'
+    x = rng.uniform(0, total)
+    for kind, n in sorted(mix.items()):
+        x -= n
+        if x <= 0:
+            return kind
+    return 'commit'
 
 
 class Branch:
@@ -531,6 +572,8 @@ class Branch:
                 weeks[min(52, (doy - 1) // 7)] += d['count']
         active = sorted(w for w in weeks if w) or [1]
         rank = lambda c: sum(1 for x in active if x <= c) / len(active)
+        self.year = year
+        self.mix = week_kinds(days, cal.get('kinds') or {}, year)
         self.x0, self.x1 = 20, W - 46
         self.full = [self.point(j / 400) for j in range(401)]
         rng = random.Random(7)
@@ -573,10 +616,8 @@ class Branch:
                 else:
                     anc = self._stem_anchor(t + (c - (count - 1) / 2) * 0.0042, 1 if (k + c) % 2 else -1)
                     anc['stalk'] = 5 + 6 * r + 5 * (c % 4) + 4 * t
-                if rng.random() < 0.45:
-                    col, heart = MONTH[m]
-                else:
-                    col, heart = rng.choice(BOUQUET), rng.choice(HEARTS)
+                work = pick_work(self.mix[k], rng)
+                col, heart = rng.choice(WORK[work]), WORK_HEART[work]
                 back = rng.random() < 0.3
                 self.blooms.append(anc | {'r': (7 + 7 * r) * rng.uniform(0.75, 1.1) * (0.8 if back else 1),
                                           'col': lerp(col, (60, 90, 50), 0.22) if back else col, 'heart': heart,
@@ -586,11 +627,16 @@ class Branch:
             for c in range(14):
                 a = rng.uniform(0, TAU)
                 rr = rng.uniform(4, 30)
-                col = rng.choice(BOUQUET)
+                late = {}
+                for wk in self.mix[-6:]:
+                    for kind, n in wk.items():
+                        late[kind] = late.get(kind, 0) + n
+                work = pick_work(late, rng)
+                col = rng.choice(WORK[work])
                 self.blooms.append({'x0': tip['x0'] + math.cos(a) * rr * 0.9, 'y0': tip['y0'] + math.sin(a) * rr * 0.7,
                                     't': 0.995, 'side': 1, 'ang': 0.0, 'stalk': 0,
                                     'at': BRANCH_GROW + rng.uniform(0, BRANCH_TWIG), 'r': rng.uniform(7, 12),
-                                    'col': col, 'heart': rng.choice(HEARTS), 'kind': rng.choice(KINDS),
+                                    'col': col, 'heart': WORK_HEART[work], 'kind': rng.choice(KINDS),
                                     'spin': rng.random(), 'back': c % 3 == 0})
             for c in range(6):
                 a = rng.uniform(-1.2, 1.2) + (0 if c % 2 else math.pi)
@@ -601,6 +647,18 @@ class Branch:
                 self.leaves.append(self._twig_anchor(tw, u) | {'s': 9 + 3 * tw['t'], 'bend': 0.4 * tw['side'],
                                                                'layer': u == 0.55})
         self.blooms.sort(key=lambda b: (not b['back'], b['y0']))
+
+    def month_cuts(self):
+        """Where each month begins along the picture, in output pixels, so the branch can be cut into
+        twelve pieces that each open that month's activity. Cuts fall halfway between the months' first weeks."""
+        out = 1.25
+        cuts = [0]
+        for m in range(2, 13):
+            doy = date(int(self.year), m, 1).timetuple().tm_yday
+            t = ((doy - 1) / 7) / 53
+            cuts.append(round((self.x0 + (self.x1 - self.x0) * t) * out))
+        cuts.append(round(self.W * out))
+        return cuts
 
     # --- anchors: where a leaf or flower sits and when it appears ---
     def _stem_anchor(self, t, side):
@@ -798,3 +856,26 @@ def _icon_substack(d, x, y, s, col):
 
 
 ICON_DRAW['substack'] = _icon_substack
+
+
+class Legend:
+    """A small key under the branch: one flower in each colour and what it stands for."""
+
+    def __init__(self, W=900, H=26):
+        self.W, self.H = W, H
+
+    def draw(self, i=0):
+        W, H = self.W * S, self.H * S
+        img = Image.new('RGBA', (W, H), (0, 0, 0, 0))
+        d = ImageDraw.Draw(img)
+        font = ImageFont.truetype(str(FONTS / 'Inter-SemiBold.otf'), 12 * S)
+        items = WORK_NAMES + [(None, 'tap a month to see that work')]
+        widths = [(16 if k else 0) + d.textlength(name, font=font) / S + 22 for k, name in items]
+        x = (self.W - sum(widths) + 22) / 2
+        for (kind, name), w in zip(items, widths):
+            if kind:
+                flower(d, (x + 6) * S, self.H / 2 * S, 6.5 * S, 5, WORK[kind][0], WORK_HEART[kind])
+                x += 16
+            d.text((x * S, self.H / 2 * S), name, font=font, fill=(139, 148, 158), anchor='lm')
+            x += w - (16 if kind else 0)
+        return finish(img, self.W, self.H, out=1.25)

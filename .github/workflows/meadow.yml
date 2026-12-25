@@ -29,6 +29,7 @@ jobs:
       - name: Draw
         env:
           LOGIN: ${{ github.repository_owner }}
+          GITHUB_TOKEN: ${{ github.token }}  # read-only use: asks the API what kind of work each flower stands for
         run: python meadow/meadow.py --out dist --readme README.md
       - name: Publish
         run: bash meadow/publish.sh

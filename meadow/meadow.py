@@ -207,6 +207,56 @@ def fetch_calendar(login, tries=5):
             time.sleep(3 * attempt)
 
 
+KINDS_QUERY = """
+query($login: String!, $from: DateTime!, $to: DateTime!) {
+  user(login: $login) {
+    contributionsCollection(from: $from, to: $to) {
+      commitContributionsByRepository(maxRepositories: 100) {
+        contributions(first: 100) { nodes { occurredAt commitCount } }
+      }
+      pullRequestContributions(first: 100) { nodes { occurredAt } }
+      pullRequestReviewContributions(first: 100) { nodes { occurredAt } }
+      issueContributions(first: 100) { nodes { occurredAt } }
+      repositoryContributions(first: 100) { nodes { occurredAt } }
+    }
+  }
+}"""
+
+
+def fetch_kinds(login, year):
+    """What kind of work each day held this year: commits, pull requests (and reviews), new repos and issues.
+    Asks GitHub's API with the Action's own token; public work only. Returns {} if it can't, and every
+    flower is then drawn as a commit."""
+    import os
+    token = os.environ.get('GITHUB_TOKEN')
+    if not token:
+        return {}
+    body = json.dumps({'query': KINDS_QUERY, 'variables': {
+        'login': login, 'from': f'{year}-01-01T00:00:00Z', 'to': f'{year}-12-31T23:59:59Z'}}).encode()
+    try:
+        req = urllib.request.Request('https://api.github.com/graphql', data=body, headers={
+            'Authorization': f'Bearer {token}', 'User-Agent': 'meadow-profile-header',
+            'Content-Type': 'application/json'})
+        with urllib.request.urlopen(req, timeout=30) as r:
+            got = json.loads(r.read().decode('utf-8'))
+        cc = got['data']['user']['contributionsCollection']
+    except Exception as error:
+        print(f'  could not read the kinds of work ({error}); every flower is a commit', file=sys.stderr)
+        return {}
+    kinds = {}
+    def add(day, kind, n=1):
+        kinds.setdefault(day[:10], {}).setdefault(kind, 0)
+        kinds[day[:10]][kind] += n
+    for repo in cc['commitContributionsByRepository']:
+        for node in repo['contributions']['nodes']:
+            add(node['occurredAt'], 'commit', node['commitCount'])
+    for key, kind in (('pullRequestContributions', 'pr'), ('pullRequestReviewContributions', 'pr'),
+                      ('issueContributions', 'issue'), ('repositoryContributions', 'repo')):
+        for node in cc[key]['nodes']:
+            add(node['occurredAt'], kind)
+    return kinds
+
+
 def lay_out(cal):
     """Columns are weeks (Sunday first), rows are weekdays, as on the GitHub graph."""
     days = cal['days']
@@ -789,8 +839,15 @@ def write_garden(cal, profile, out):
     for i, b in enumerate(profile.get('buttons', []), 1):
         save_soft(g.Button(b['kind'], b['label']).draw, g.BUTTON_FRAMES, out / f'button-{i}-light.webp')
     if profile.get('branch'):  # plays once when the page opens and stays in bloom
-        save_soft(g.Branch(cal).draw, g.BRANCH_FRAMES, out / 'branch-light.webp', fps=g.BRANCH_FPS,
-                  still_at=g.BRANCH_FRAMES - 1, loop=1, q=80)
+        br = g.Branch(cal)
+        frames = [br.draw(f) for f in range(g.BRANCH_FRAMES)]
+        cuts = br.month_cuts()
+        for m in range(12):  # twelve pieces, one per month, so each can open that month's activity
+            piece = [im.crop((cuts[m], 0, cuts[m + 1], im.height)) for im in frames]
+            save_soft(lambda f: piece[f], g.BRANCH_FRAMES, out / f'branch-{m + 1:02d}-light.webp',
+                      fps=g.BRANCH_FPS, still_at=g.BRANCH_FRAMES - 1, loop=1, q=80)
+        (out / 'branch-cuts.json').write_text(json.dumps({'year': br.year, 'cuts': cuts}))
+        g.Legend().draw().save(out / 'legend-light.png', optimize=True)
     elif profile.get('intro_lines'):
         save_soft(g.Intro(cal, profile).draw, g.INTRO_FRAMES, out / 'intro-light.webp')
     else:
@@ -845,6 +902,28 @@ def link(href, inner):
     return f'<a href="{attr(href)}">{inner}</a>'
 
 
+MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October',
+          'November', 'December']
+
+
+def branch_row(login, profile, base):
+    """The branch as twelve pieces with no space between them; each opens that month on the profile's
+    activity list. The year and widths come from the drawing, so they stay right as the year turns."""
+    import calendar
+    year = int(profile.get('_branch_year') or dt.date.today().year)
+    cuts = profile.get('_branch_cuts') or [round(1125 * m / 12) for m in range(13)]
+    full = cuts[-1]
+    parts = []
+    for m in range(12):
+        last = calendar.monthrange(year, m + 1)[1]
+        href = (f'https://github.com/{login}?tab=overview&from={year}-{m + 1:02d}-01'
+                f'&to={year}-{m + 1:02d}-{last:02d}')
+        pct = (cuts[m + 1] - cuts[m]) / full * 99.6
+        alt = f'{MONTHS[m]} {year} on my branch: open what I built that month'
+        parts.append(link(href, picture(base, f'branch-{m + 1:02d}', alt, f'width="{pct:.2f}%"', dark=False)))
+    return ''.join(parts)
+
+
 def readme(login, profile, base):
     alt = (f"{profile['name']}. A year of GitHub contributions growing as a wildflower meadow, "
            f"one flower for every day with a contribution.")
@@ -864,9 +943,10 @@ def readme(login, profile, base):
         lines += [f'<h3 align="center">{attr(profile.get("tagline", ""))}</h3>', '']
         for ln in profile.get('lines', []):
             lines += [f'<p align="center">{attr(ln)}</p>', '']
-        branch_alt = ("A green branch grows across the page and flowers bloom from it, January at the left and "
-                      "December at the right: more flowers where I built more that year.")
-        lines += [f'<p align="center">{picture(base, "branch", branch_alt, "width=\"100%\"", dark=False)}</p>', '']
+        lines += [f'<p align="center">{branch_row(login, profile, base)}</p>', '']
+        legend = ('<img alt="Flower colours: pink for commits, gold for pull requests, blue for new repos, '
+                  f'violet for issues. Tap a month to see that work." src="{base}/legend-light.png" width="62%">')
+        lines += [f'<p align="center">{legend}</p>', '']
     elif painting and profile.get('intro_lines'):  # the introduction picture follows the painting directly
         intro_alt = (f"{profile.get('full_name', profile['name'])}. " + ' '.join(profile['intro_lines']) +
                      " Along the bottom, one flower for each week I built something, bigger in busier weeks.")
@@ -883,6 +963,9 @@ def readme(login, profile, base):
                for i, b in enumerate(profile.get('buttons', []), 1)]
     if buttons:
         lines += [f'<p{" align=\"center\"" if painting else ""}>{"&nbsp;".join(buttons)}</p>', '']
+    if profile.get('visitor_garden'):  # drawn live by a small Cloudflare Worker that keeps only a count
+        lines += [f'<p align="center"><img alt="Visitor garden: every visit to this page plants one tiny flower" '
+                  f'src="{attr(profile["visitor_garden"])}" width="100%"></p>', '']
     for title, items in profile.get('sections', {}).items():
         lines += [f'**{title}**', ''] + [f'- {i}' for i in items] + ['']
     if painting and not profile.get('intro_lines') and not profile.get('branch'):
@@ -921,6 +1004,7 @@ def main():
     ap.add_argument('--readme', help='also write the README here')
     ap.add_argument('--only', choices=['light', 'dark'], help='draw one theme (for quick previews)')
     ap.add_argument('--no-small', action='store_true', help='skip the phone cut')
+    ap.add_argument('--kinds', help='a saved kinds-of-work JSON instead of asking the API (for previews)')
     a = ap.parse_args()
 
     import os
@@ -930,6 +1014,11 @@ def main():
         cal = json.loads(Path(a.calendar).read_text())
     else:
         cal = fetch_calendar(login)
+    if profile.get('branch'):
+        year = cal['days'][-1]['date'][:4]
+        cal['kinds'] = json.loads(Path(a.kinds).read_text()) if a.kinds else fetch_kinds(login, year)
+        if cal['kinds']:
+            print(f"  kinds of work: {sum(sum(v.values()) for v in cal['kinds'].values())} public contributions sorted")
     if a.save_calendar:
         Path(a.save_calendar).write_text(json.dumps(cal))
     out = Path(a.out)
@@ -952,6 +1041,10 @@ def main():
         print(f'  drew {theme} ({time.time() - started:.0f}s)')
     if a.readme:
         base = f'https://raw.githubusercontent.com/{login}/{login}/output'
+        cuts_file = out / 'branch-cuts.json'
+        if cuts_file.exists():
+            got = json.loads(cuts_file.read_text())
+            profile['_branch_year'], profile['_branch_cuts'] = got['year'], got['cuts']
         Path(a.readme).write_text(readme(login, profile, base))
     print(f'Drew {login}: {cal["total"]:,} contributions, {sum(1 for d in cal["days"] if d["count"])} days with flowers.')
 
