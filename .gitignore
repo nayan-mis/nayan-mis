@@ -13,3 +13,6 @@ output/*.webp
 Thumbs.db
 .idea/
 .vscode/
+
+# Drawn pictures (published to the output branch instead)
+dist/

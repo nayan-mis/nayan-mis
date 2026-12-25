@@ -1,0 +1,43 @@
+{
+  "login": "nayan-mis",
+  "name": "Nayan",
+  "tagline": "Mentally, I am in.",
+  "hero_link": "https://roomwalk.site",
+  "intro": [],
+  "buttons": [
+    {
+      "kind": "x",
+      "label": "@nayankmishra",
+      "alt": "X: @nayankmishra",
+      "url": "https://x.com/nayankmishra"
+    },
+    {
+      "kind": "linkedin",
+      "label": "LinkedIn",
+      "alt": "LinkedIn: Nayan Mishra",
+      "url": "https://www.linkedin.com/in/nayan-mishra-965694432"
+    },
+    {
+      "kind": "substack",
+      "label": "Substack",
+      "alt": "Substack: Nayan, The Mortal",
+      "url": "https://substack.com/@nayanmishra"
+    },
+    {
+      "kind": "home",
+      "label": "roomwalk.site",
+      "alt": "roomwalk.site",
+      "url": "https://roomwalk.site"
+    }
+  ],
+  "sections": {},
+  "links": {},
+  "style": "painting",
+  "hero": {
+    "src": "assets/flower-field.webp",
+    "still": "assets/flower-field.jpg",
+    "alt": "A young man resting in a flower field at golden hour, grass and flowers swaying, butterflies and birds in the air"
+  },
+  "branch": true,
+  "lines": []
+}

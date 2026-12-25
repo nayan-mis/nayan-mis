@@ -1,5 +1,9 @@
-<p align="center">
-  <img src="assets/flower-field.webp" alt="A young man resting in a flower field at golden hour, grass and flowers swaying, butterflies and birds in the air" width="100%">
-</p>
+<!-- Drawn by meadow/meadow.py from profile.json. Edit profile.json, not this file. -->
+
+<p align="center"><a href="https://roomwalk.site"><picture><source media="(prefers-reduced-motion: reduce)" srcset="assets/flower-field.jpg"><img alt="A young man resting in a flower field at golden hour, grass and flowers swaying, butterflies and birds in the air" src="assets/flower-field.webp" width="100%"></picture></a></p>
 
 <h3 align="center">Mentally, I am in.</h3>
+
+<p align="center"><picture><source media="(prefers-reduced-motion: reduce)" srcset="https://raw.githubusercontent.com/nayan-mis/nayan-mis/output/branch-light.png"><img alt="A green branch grows across the page and flowers bloom from it, January at the left and December at the right: more flowers where I built more that year." src="https://raw.githubusercontent.com/nayan-mis/nayan-mis/output/branch-light.webp" width="100%"></picture></p>
+
+<p align="center"><a href="https://x.com/nayankmishra"><picture><source media="(prefers-reduced-motion: reduce)" srcset="https://raw.githubusercontent.com/nayan-mis/nayan-mis/output/button-1-light.png"><img alt="X: @nayankmishra" src="https://raw.githubusercontent.com/nayan-mis/nayan-mis/output/button-1-light.webp" height="40"></picture></a>&nbsp;<a href="https://www.linkedin.com/in/nayan-mishra-965694432"><picture><source media="(prefers-reduced-motion: reduce)" srcset="https://raw.githubusercontent.com/nayan-mis/nayan-mis/output/button-2-light.png"><img alt="LinkedIn: Nayan Mishra" src="https://raw.githubusercontent.com/nayan-mis/nayan-mis/output/button-2-light.webp" height="40"></picture></a>&nbsp;<a href="https://substack.com/@nayanmishra"><picture><source media="(prefers-reduced-motion: reduce)" srcset="https://raw.githubusercontent.com/nayan-mis/nayan-mis/output/button-3-light.png"><img alt="Substack: Nayan, The Mortal" src="https://raw.githubusercontent.com/nayan-mis/nayan-mis/output/button-3-light.webp" height="40"></picture></a>&nbsp;<a href="https://roomwalk.site"><picture><source media="(prefers-reduced-motion: reduce)" srcset="https://raw.githubusercontent.com/nayan-mis/nayan-mis/output/button-4-light.png"><img alt="roomwalk.site" src="https://raw.githubusercontent.com/nayan-mis/nayan-mis/output/button-4-light.webp" height="40"></picture></a></p>
